@@ -6,6 +6,8 @@
 
 #pragma once
 
+#define SMC_ZYNQMP_SIP_SVC_VERSION          0x8200FF03
+
 #define SMC_PM_GET_API_VERSION              0xC2000001
 #define SMC_PM_SET_CONFIGURATION            0xC2000002
 #define SMC_PM_GET_NODE_STATUS              0xC2000003
@@ -58,6 +60,7 @@
 #define SMC_PM_ADD_SUBSYSTEM                0xC2000036
 #define SMC_PM_FEATURE_CHECK                0xC200003F
 #define SMC_PM_API_MAX                      0xC2000040
+#define SMC_PM_FPGA_GET_VERSION             0xC2000048
 
 #define SMC_IPI_MAILBOX_OPEN                0x82001000
 #define SMC_IPI_MAILBOX_RELEASE             0x82001001

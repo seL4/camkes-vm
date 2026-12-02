@@ -866,8 +866,7 @@ static int vm_dtb_init(vm_t *vm, const vm_config_t *vm_config)
     /* generate a memory node */
 #ifdef CONFIG_VM_IMAGE_REMAP
     size_t initrd_region_size = 0;
-    if (vm_config->remap_initrd)
-    {
+    if (vm_config->remap_initrd) {
         initrd_region_size = ROUND_UP(vm_config->initrd_size, PAGE_SIZE_2M);
     }
     size_t extend = ROUND_UP(vm_config->kernel_size, PAGE_SIZE_2M) + initrd_region_size;
@@ -1021,8 +1020,7 @@ static vm_frame_t image_remap_frame_pool_itr(uintptr_t addr, void *cookie)
     int idx = pool->num_caps - 1;
     vm_frame_t frame = { .cptr = seL4_CapNull };
 
-    if (idx < 0)
-    {
+    if (idx < 0) {
         return frame;
     }
 
@@ -1049,16 +1047,14 @@ static int vm_image_remap(vm_t *vm, const vm_config_t *vm_config)
     /* Create frame cap array to pass vspace_map_pages later */
     seL4_CPtr *reserved_kernel_frame_caps = malloc(sizeof(seL4_CPtr) * num_reserved_kernel_frames);
     ZF_LOGF_IF(reserved_kernel_frame_caps == NULL, "Failed malloc for reserved_kernel_frame_caps");
-    for (unsigned int i = 0; i < num_reserved_kernel_frames; i++)
-    {
+    for (unsigned int i = 0; i < num_reserved_kernel_frames; i++) {
         reserved_kernel_frame_caps[i] = cnode_slot_start + i;
     }
 
     unsigned int rootfs_region_size = 0;
     unsigned int num_reserved_rootfs_frames = 0;
     seL4_CPtr *reserved_rootfs_frame_caps = NULL;
-    if (vm_config->remap_initrd)
-    {
+    if (vm_config->remap_initrd) {
         /* Linker aligns regions to 2M; kernel allocates 4K frames */
         rootfs_region_size = ROUND_UP(vm_config->initrd_size, PAGE_SIZE_2M);
         num_reserved_rootfs_frames = rootfs_region_size / PAGE_SIZE_4K;
@@ -1066,59 +1062,58 @@ static int vm_image_remap(vm_t *vm, const vm_config_t *vm_config)
         /* Create frame cap array to pass vspace_map_pages later */
         reserved_rootfs_frame_caps = malloc(sizeof(seL4_CPtr) * num_reserved_rootfs_frames);
         ZF_LOGF_IF(reserved_rootfs_frame_caps == NULL, "Failed malloc for reserved_rootfs_frame_caps");
-        for (unsigned int i = 0; i < num_reserved_rootfs_frames; i++)
-        {
+        for (unsigned int i = 0; i < num_reserved_rootfs_frames; i++) {
             reserved_rootfs_frame_caps[i] = cnode_slot_start + num_reserved_kernel_frames + i;
         }
     }
 
     /* Number of frames that will be unmapped from vspace and then appended */
     unsigned int num_guest_ram_kernel_frames = kernel_region_size /
-        SIZE_BITS_TO_BYTES(vm_config->ram_page_bits);
+                                               SIZE_BITS_TO_BYTES(vm_config->ram_page_bits);
     unsigned int num_guest_ram_rootfs_frames = rootfs_region_size /
-        SIZE_BITS_TO_BYTES(vm_config->ram_page_bits);
+                                               SIZE_BITS_TO_BYTES(vm_config->ram_page_bits);
 
     /* Setup pool to record each frame cap we unmap from guest RAM */
     _image_remap_pool.caps = malloc(sizeof(seL4_CPtr) *
-        (num_guest_ram_kernel_frames + num_guest_ram_rootfs_frames));
+                                    (num_guest_ram_kernel_frames + num_guest_ram_rootfs_frames));
     ZF_LOGF_IF(_image_remap_pool.caps == NULL, "Failed malloc for _image_remap_pool.caps");
     _image_remap_pool.num_caps = 0;
     _image_remap_pool.frame_size_bits = vm_config->ram_page_bits;
 
     /* Add caps to frames that are about to be replaced to the pool */
     /* Note: paddrs decrease as vaddr increase - resulting in fragmentation */
-    for (unsigned int i = 0; i < num_guest_ram_kernel_frames; i++)
-    {
+    for (unsigned int i = 0; i < num_guest_ram_kernel_frames; i++) {
         seL4_CPtr frame_cap = vspace_get_cap(&vm->mem.vm_vspace,
-            (void *)(vm_config->ram.base + (BIT(vm_config->ram_page_bits) * i)));
+                                             (void *)(vm_config->ram.base +
+                                                      (BIT(vm_config->ram_page_bits) * i)));
         _image_remap_pool.caps[_image_remap_pool.num_caps++] = frame_cap;
     }
 
     /* Unmap default kernel vm vspace pages */
     vspace_unmap_pages(&vm->mem.vm_vspace, (void *)vm_config->ram.base, num_guest_ram_kernel_frames,
-        vm_config->ram_page_bits, (vka_t *)VSPACE_PRESERVE);
+                       vm_config->ram_page_bits, (vka_t *)VSPACE_PRESERVE);
     /* Map in reserved kernel frames */
     vspace_map_pages_at_vaddr_no_res(&vm->mem.vm_vspace, reserved_kernel_frame_caps, NULL,
-        (void *)vm_config->ram.base, num_reserved_kernel_frames, PAGE_BITS_4K, seL4_ReadWrite,
-        cacheable);
+                                     (void *)vm_config->ram.base, num_reserved_kernel_frames,
+                                     PAGE_BITS_4K, seL4_ReadWrite, cacheable);
     free(reserved_kernel_frame_caps);
 
-    if (vm_config->remap_initrd)
-    {
+    if (vm_config->remap_initrd) {
         /* Add caps to frames that are about to be replaced to the pool */
-        for (unsigned int i = 0; i < num_guest_ram_rootfs_frames; i++)
-        {
+        for (unsigned int i = 0; i < num_guest_ram_rootfs_frames; i++) {
             seL4_CPtr frame_cap = vspace_get_cap(&vm->mem.vm_vspace,
-                (void *)(vm_config->initrd_addr + (BIT(vm_config->ram_page_bits) * i)));
+                                                 (void *)(vm_config->initrd_addr +
+                                                          (BIT(vm_config->ram_page_bits) * i)));
             _image_remap_pool.caps[_image_remap_pool.num_caps++] = frame_cap;
         }
         /* Unmap default rootfs vm vspace pages */
         vspace_unmap_pages(&vm->mem.vm_vspace, (void *)vm_config->initrd_addr,
-            num_guest_ram_rootfs_frames, vm_config->ram_page_bits, (vka_t *)VSPACE_PRESERVE);
+                           num_guest_ram_rootfs_frames, vm_config->ram_page_bits,
+                           (vka_t *)VSPACE_PRESERVE);
         /* Map in reserved rootfs frames */
         vspace_map_pages_at_vaddr_no_res(&vm->mem.vm_vspace, reserved_rootfs_frame_caps, NULL,
-            (void *)vm_config->initrd_addr, num_reserved_rootfs_frames, PAGE_BITS_4K, seL4_ReadWrite,
-            cacheable);
+                                         (void *)vm_config->initrd_addr, num_reserved_rootfs_frames,
+                                         PAGE_BITS_4K, seL4_ReadWrite, cacheable);
         free(reserved_rootfs_frame_caps);
     }
 
@@ -1127,9 +1122,8 @@ static int vm_image_remap(vm_t *vm, const vm_config_t *vm_config)
     size_t extend_size = kernel_region_size + rootfs_region_size;
     printf("Extending guest ram region at 0x%lx of size 0x%lx\n", extend_start, extend_size);
     ret = vm_ram_register_at_custom_iterator(vm, extend_start, extend_size,
-        image_remap_frame_pool_itr, &_image_remap_pool);
-    if (ret)
-    {
+                                             image_remap_frame_pool_itr, &_image_remap_pool);
+    if (ret) {
         ZF_LOGE("Failed to register extended ram region (%d)", ret);
         return -1;
     }
@@ -1137,27 +1131,23 @@ static int vm_image_remap(vm_t *vm, const vm_config_t *vm_config)
 
     /* Generate dtb; image remap precludes a provided dtb since fileserver is removed */
     ret = fdt_generate_chosen_node(gen_dtb_buf, vm_config->kernel_stdout,
-        vm_config->kernel_bootcmdline, NUM_VCPUS);
-    if (ret)
-    {
+                                   vm_config->kernel_bootcmdline, NUM_VCPUS);
+    if (ret) {
         ZF_LOGE("Failed to fdt_generate_chosen_node() (%d)", ret);
         return -1;
     }
 
-    if (vm_config->remap_initrd)
-    {
+    if (vm_config->remap_initrd) {
         ret = fdt_append_chosen_node_with_initrd_info(gen_dtb_buf, vm_config->initrd_addr,
-            vm_config->initrd_size);
-        if (ret)
-        {
+                                                      vm_config->initrd_size);
+        if (ret) {
             ZF_LOGE("Failed to fdt_append_chosen_node_with_initrd_info() (%d)", ret);
             return -1;
         }
     }
 
     ret = vm_dtb_finalize(vm, vm_config);
-    if (ret)
-    {
+    if (ret) {
         ZF_LOGE("Failed to vm_dtb_finalize() (%d)", ret);
         return -1;
     }
@@ -1165,17 +1155,15 @@ static int vm_image_remap(vm_t *vm, const vm_config_t *vm_config)
     printf("Loading generated dtb into guest ram\n");
     vm_ram_mark_allocated(vm, vm_config->dtb_addr, sizeof(gen_dtb_buf));
     ret = vm_ram_touch(vm, vm_config->dtb_addr, sizeof(gen_dtb_buf), load_generated_dtb,
-        gen_dtb_buf);
-    if (ret)
-    {
+                       gen_dtb_buf);
+    if (ret) {
         ZF_LOGE("Failed to copy generated dtb into guest ram (%d)", ret);
         return -1;
     }
 
     ret = vcpu_set_bootargs(vm->vcpus[BOOT_VCPU], vm_config->ram.base, MACH_TYPE,
-        vm_config->dtb_addr);
-    if (ret)
-    {
+                            vm_config->dtb_addr);
+    if (ret) {
         ZF_LOGE("Failed to vcpu_set_bootargs() (%d)", ret);
         return -1;
     }
@@ -1486,8 +1474,7 @@ static int main_continued(void)
 
 #ifdef CONFIG_VM_IMAGE_REMAP
     err = vm_image_remap(&vm, &vm_config);
-    if (err)
-    {
+    if (err) {
         ZF_LOGE("Failed to remap VM images");
         seL4_DebugHalt();
         return -1;
